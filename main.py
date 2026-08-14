@@ -190,13 +190,25 @@ class RenameApp(TkDnD):
         self.save_order_config()
         self.destroy()
 
+    # ==================================================
+    # 修正ポイント：入力値の整形ロジックを独立させる
+    # ==================================================
+    def format_disc_number(self):
+        """Disc番号が入力されていれば 'Disc○' にして返す"""
+        raw_val = self.entry_disc.get().strip()
+        # すでに "Disc" という文字が含まれているか、空っぽの場合はそのまま返す
+        if not raw_val or "Disc" in raw_val.lower():
+            return raw_val
+        # それ以外（数字のみなど）の場合は "Disc" をくっつける
+        return f"Disc{raw_val}"
+
     # --- リネーム文字の生成ロジック ---
     def generate_new_folder_name(self, folder_path):
         mapping = {
             "アーティスト名": self.entry_artist.get().strip(),
             "アルバム名": self.entry_album.get().strip(),
             "CD番号": self.entry_cd.get().strip(),
-            "Disc番号": self.entry_disc.get().strip()
+            "Disc番号": self.format_disc_number() # 修正反映
         }
 
         parts = []
@@ -223,13 +235,14 @@ class RenameApp(TkDnD):
         except ValueError:
             start_track = 1
 
-        track_str = f"Track{start_track + index}"
+        # 修正ポイント：Track ➔ Tr に変更
+        track_str = f"Tr{start_track + index}"
 
         mapping = {
             "アーティスト名": self.entry_artist.get().strip(),
             "アルバム名": self.entry_album.get().strip(),
             "CD番号": self.entry_cd.get().strip(),
-            "Disc番号": self.entry_disc.get().strip(),
+            "Disc番号": self.format_disc_number(), # 修正反映
             "Track番号": track_str,
             "曲名": clean_title
         }
