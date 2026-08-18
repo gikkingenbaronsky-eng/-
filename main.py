@@ -1,6 +1,7 @@
 import os
 import re
 import json
+import tkinter as tk
 from tkinter import messagebox
 import customtkinter as ctk
 from tkinterdnd2 import TkinterDnD, DND_FILES
@@ -9,7 +10,9 @@ from tkinterdnd2 import TkinterDnD, DND_FILES
 ctk.set_appearance_mode("Dark")
 ctk.set_default_color_theme("blue")
 
-CONFIG_FILE = "config.json"
+# 保存先をパソコンのホームディレクトリ（絶対見失わない場所）に変更
+USER_HOME = os.path.expanduser("~")
+CONFIG_FILE = os.path.join(USER_HOME, ".rinemura_config.json")
 
 class TkDnD(ctk.CTk, TkinterDnD.DnDWrapper):
     def __init__(self, *args, **kwargs):
@@ -28,7 +31,7 @@ class RenameApp(TkDnD):
         self.last_rename_history = []
 
         # --------------------------------------------------
-        # 1. 基本情報入力エリア（常に空の状態でスタート）
+        # 1. 基本情報入力エリア
         # --------------------------------------------------
         self.frame_master = ctk.CTkFrame(self)
         self.frame_master.pack(pady=(12, 5), padx=20, fill="x")
@@ -56,8 +59,13 @@ class RenameApp(TkDnD):
         self.entry_track.insert(0, "1")
         self.entry_track.grid(row=3, column=1, padx=5, pady=5, sticky="w")
 
+        # ★ 追加：管理番号
+        ctk.CTkLabel(self.frame_master, text="管理番号:").grid(row=3, column=2, padx=10, pady=5, sticky="e")
+        self.entry_kanri = ctk.CTkEntry(self.frame_master, width=120)
+        self.entry_kanri.grid(row=3, column=3, padx=5, pady=5, sticky="w")
+
         # --------------------------------------------------
-        # 2. 📁 フォルダ名 並び順設定（プルダウン式）
+        # 2. 📁 フォルダ名 並び順設定（6枠に拡張！）
         # --------------------------------------------------
         self.frame_folder = ctk.CTkFrame(self)
         self.frame_folder.pack(pady=5, padx=20, fill="x")
@@ -70,21 +78,22 @@ class RenameApp(TkDnD):
         folder_slots_frame = ctk.CTkFrame(self.frame_folder, fg_color="transparent")
         folder_slots_frame.pack(padx=10, pady=8, fill="x")
 
-        folder_options = ["(なし)", "アーティスト名", "アルバム名", "CD番号", "Disc番号"]
-        default_folder_order = ["アーティスト名", "アルバム名", "CD番号", "Disc番号"]
+        # ★ 変更：管理番号を追加
+        folder_options = ["(なし)", "管理番号", "元のフォルダ名", "アーティスト名", "アルバム名", "CD番号", "Disc番号"]
+        default_folder_order = ["管理番号", "元のフォルダ名", "アーティスト名", "アルバム名", "CD番号", "(なし)"]
 
         self.folder_combos = []
-        for i in range(4):
-            combo = ctk.CTkOptionMenu(folder_slots_frame, values=folder_options, width=130)
+        for i in range(6): # ★ 5枠から6枠に変更
+            combo = ctk.CTkOptionMenu(folder_slots_frame, values=folder_options, width=105)
             combo.set(default_folder_order[i])
             combo.pack(side="left", padx=2)
             self.folder_combos.append(combo)
 
-            if i < 3:
+            if i < 5: # ★ 枠が増えたので調整
                 ctk.CTkLabel(folder_slots_frame, text="_", font=("Arial", 16, "bold")).pack(side="left", padx=2)
 
         # --------------------------------------------------
-        # 3. 🎵 ファイル名 並び順設定（プルダウン式）
+        # 3. 🎵 ファイル名 並び順設定
         # --------------------------------------------------
         self.frame_file = ctk.CTkFrame(self)
         self.frame_file.pack(pady=5, padx=20, fill="x")
@@ -95,7 +104,8 @@ class RenameApp(TkDnD):
         file_slots_frame = ctk.CTkFrame(self.frame_file, fg_color="transparent")
         file_slots_frame.pack(padx=10, pady=8, fill="x")
 
-        file_options = ["(なし)", "アーティスト名", "アルバム名", "CD番号", "Disc番号", "Track番号", "曲名"]
+        # ファイル名にも管理番号を使えるように一応追加しておきます！
+        file_options = ["(なし)", "管理番号", "アーティスト名", "アルバム名", "CD番号", "Disc番号", "Track番号", "曲名"]
         default_file_order = ["CD番号", "Disc番号", "Track番号", "曲名", "(なし)", "(なし)"]
 
         self.file_combos = []
@@ -153,9 +163,87 @@ class RenameApp(TkDnD):
         )
         self.btn_execute.pack(side="left", fill="x", expand=True)
 
-        # アプリ終了時の処理と保存設定の読み込み
+        # ★前回のエラー修正：アプリ終了時の処理
         self.protocol("WM_DELETE_WINDOW", self.on_closing)
         self.load_order_config()
+
+        # ==================================================
+        # Mac用コピペショートカット
+        # ==================================================
+        self.bind("<Command-c>", self.mac_copy)
+        self.bind("<Command-v>", self.mac_paste)
+        self.bind("<Command-x>", self.mac_cut)
+        self.bind("<Command-a>", self.mac_select_all)
+
+        # 右クリックメニューの作成
+        self.create_context_menu()
+
+    # --- 右クリック・コピペ処理 ---
+    def mac_copy(self, event=None):
+        try: self.focus_get().event_generate("<<Copy>>")
+        except: pass
+
+    def mac_paste(self, event=None):
+        try: self.focus_get().event_generate("<<Paste>>")
+        except: pass
+
+    def mac_cut(self, event=None):
+        try: self.focus_get().event_generate("<<Cut>>")
+        except: pass
+
+    def mac_select_all(self, event=None):
+        widget = self.focus_get()
+        try:
+            widget.select_range(0, 'end')
+            widget.icursor('end')
+            return "break"
+        except: pass
+
+    def create_context_menu(self):
+        self.context_menu = tk.Menu(self, tearoff=0, font=("Arial", 11))
+        self.context_menu.add_command(label="カット (Cut)", command=self.menu_cut)
+        self.context_menu.add_command(label="コピー (Copy)", command=self.menu_copy)
+        self.context_menu.add_command(label="ペースト (Paste)", command=self.menu_paste)
+        self.context_menu.add_separator()
+        self.context_menu.add_command(label="すべて選択", command=self.menu_select_all)
+
+        # ★ 追加：管理番号にも右クリックメニューを適用
+        entries = [self.entry_artist, self.entry_album, self.entry_cd, self.entry_disc, self.entry_track, self.entry_kanri]
+        for entry in entries:
+            entry.bind("<Button-3>", self.show_context_menu)
+            entry.bind("<Button-2>", self.show_context_menu)
+            entry.bind("<Control-Button-1>", self.show_context_menu)
+
+    def show_context_menu(self, event):
+        event.widget.focus()
+        try:
+            self.context_menu.tk_popup(event.x_root, event.y_root)
+        finally:
+            self.context_menu.grab_release()
+
+    def menu_cut(self):
+        try: self.focus_get().event_generate("<<Cut>>")
+        except: pass
+
+    def menu_copy(self):
+        try: self.focus_get().event_generate("<<Copy>>")
+        except: pass
+
+    def menu_paste(self):
+        try: self.focus_get().event_generate("<<Paste>>")
+        except: pass
+
+    def menu_select_all(self):
+        widget = self.focus_get()
+        try:
+            widget.select_range(0, 'end')
+            widget.icursor('end')
+        except: pass
+
+    # ★前回のエラー修正：閉じる時の保存処理
+    def on_closing(self):
+        self.save_order_config()
+        self.destroy()
 
     # --- 並び順設定のみの保存・読み込み ---
     def save_order_config(self):
@@ -186,29 +274,21 @@ class RenameApp(TkDnD):
         except Exception as e:
             print(f"並び順の読み込みに失敗しました: {e}")
 
-    def on_closing(self):
-        self.save_order_config()
-        self.destroy()
-
-    # ==================================================
-    # 修正ポイント：入力値の整形ロジックを独立させる
-    # ==================================================
     def format_disc_number(self):
-        """Disc番号が入力されていれば 'Disc○' にして返す"""
         raw_val = self.entry_disc.get().strip()
-        # すでに "Disc" という文字が含まれているか、空っぽの場合はそのまま返す
         if not raw_val or "Disc" in raw_val.lower():
             return raw_val
-        # それ以外（数字のみなど）の場合は "Disc" をくっつける
         return f"Disc{raw_val}"
 
     # --- リネーム文字の生成ロジック ---
     def generate_new_folder_name(self, folder_path):
         mapping = {
+            "管理番号": self.entry_kanri.get().strip(), # ★ 追加！
+            "元のフォルダ名": os.path.basename(folder_path),
             "アーティスト名": self.entry_artist.get().strip(),
             "アルバム名": self.entry_album.get().strip(),
             "CD番号": self.entry_cd.get().strip(),
-            "Disc番号": self.format_disc_number() # 修正反映
+            "Disc番号": self.format_disc_number()
         }
 
         parts = []
@@ -235,14 +315,14 @@ class RenameApp(TkDnD):
         except ValueError:
             start_track = 1
 
-        # 修正ポイント：Track ➔ Tr に変更
         track_str = f"Tr{start_track + index}"
 
         mapping = {
+            "管理番号": self.entry_kanri.get().strip(), # ★ 追加！（ファイル名にも使えるようにしました）
             "アーティスト名": self.entry_artist.get().strip(),
             "アルバム名": self.entry_album.get().strip(),
             "CD番号": self.entry_cd.get().strip(),
-            "Disc番号": self.format_disc_number(), # 修正反映
+            "Disc番号": self.format_disc_number(),
             "Track番号": track_str,
             "曲名": clean_title
         }
