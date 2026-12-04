@@ -10,7 +10,7 @@ from tkinterdnd2 import TkinterDnD, DND_FILES
 ctk.set_appearance_mode("Dark")
 ctk.set_default_color_theme("blue")
 
-# 保存先をパソコンのホームディレクトリに変更
+# 保存先をパソコンのホームディレクトリ（絶対見失わない場所）に変更
 USER_HOME = os.path.expanduser("~")
 CONFIG_FILE = os.path.join(USER_HOME, ".rinemura_config.json")
 
@@ -72,7 +72,7 @@ class RenameApp(TkDnD):
         self.switch_folder_enable = ctk.CTkSwitch(self.frame_folder, text="📁 フォルダ名も変更する", font=("Arial", 13, "bold"))
         self.switch_folder_enable.pack(anchor="w", padx=10, pady=8)
 
-        ctk.CTkLabel(self.frame_folder, text="フォルダ名の順番:", font=("Arial", 12)).pack(anchor="w", padx=10, pady=2)
+        ctk.CTkLabel(self.frame_folder, text="フォルダ名の順番（間に自動で '_' が入ります）:", font=("Arial", 12)).pack(anchor="w", padx=10, pady=2)
 
         folder_slots_frame = ctk.CTkFrame(self.frame_folder, fg_color="transparent")
         folder_slots_frame.pack(padx=10, pady=8, fill="x")
@@ -97,7 +97,8 @@ class RenameApp(TkDnD):
         self.frame_file.pack(pady=5, padx=20, fill="x")
 
         ctk.CTkLabel(self.frame_file, text="【🎵 ファイル名 リネーム設定】", font=("Arial", 13, "bold")).pack(anchor="w", padx=10, pady=8)
-        
+        ctk.CTkLabel(self.frame_file, text="ファイル名の順番（間に自動で '_' が入ります）:", font=("Arial", 12)).pack(anchor="w", padx=10, pady=2)
+
         file_slots_frame = ctk.CTkFrame(self.frame_file, fg_color="transparent")
         file_slots_frame.pack(padx=10, pady=8, fill="x")
 
@@ -128,7 +129,7 @@ class RenameApp(TkDnD):
 
         self.textbox_preview = ctk.CTkTextbox(self, width=780, height=290)
         self.textbox_preview.pack(pady=5)
-        self.textbox_preview.insert("0.0", "👇 ここにファイルやフォルダをドラッグ＆ドロップ！\n")
+        self.textbox_preview.insert("0.0", "👇 ここにファイルやフォルダをドラッグ＆ドロップしてください！\n")
         self.textbox_preview.drop_target_register(DND_FILES)
         self.textbox_preview.dnd_bind('<<Drop>>', self.drop_files)
 
@@ -138,39 +139,53 @@ class RenameApp(TkDnD):
         self.frame_bottom = ctk.CTkFrame(self, fg_color="transparent")
         self.frame_bottom.pack(pady=(8, 10), padx=20, fill="x")
 
-        self.btn_undo = ctk.CTkButton(self.frame_bottom, text="↩️ 元に戻す", fg_color="#d35400", height=40, command=self.undo_rename)
+        self.btn_undo = ctk.CTkButton(
+            self.frame_bottom,
+            text="↩️ 元に戻す (Undo)",
+            fg_color="#d35400",
+            hover_color="#e67e22",
+            height=40,
+            command=self.undo_rename
+        )
         self.btn_undo.pack(side="left", padx=(0, 10))
 
-        self.btn_execute = ctk.CTkButton(self.frame_bottom, text="リネームを実行", fg_color="green", height=40, font=("Arial", 16, "bold"), command=self.execute_rename)
+        self.btn_execute = ctk.CTkButton(
+            self.frame_bottom,
+            text="リネームを実行",
+            fg_color="green",
+            hover_color="darkgreen",
+            height=40,
+            font=("Arial", 16, "bold"),
+            command=self.execute_rename
+        )
         self.btn_execute.pack(side="left", fill="x", expand=True)
 
+        # アプリ終了時の処理
         self.protocol("WM_DELETE_WINDOW", self.on_closing)
         self.load_order_config()
 
-        # Commandキー入力と右クリックメニュー
+        # ==================================================
+        # Mac用コピペショートカット
+        # ==================================================
         self.bind("<Command-c>", self.mac_copy)
         self.bind("<Command-v>", self.mac_paste)
         self.bind("<Command-x>", self.mac_cut)
         self.bind("<Command-a>", self.mac_select_all)
+
+        # 右クリックメニューの作成
         self.create_context_menu()
 
-    # --- 右クリック・コピペ処理（2重貼り付け防止版） ---
+    # --- 右クリック・コピペ処理 ---
     def mac_copy(self, event=None):
-        try: 
-            self.focus_get().event_generate("<<Copy>>")
-            return "break"
+        try: self.focus_get().event_generate("<<Copy>>")
         except: pass
 
     def mac_paste(self, event=None):
-        try: 
-            self.focus_get().event_generate("<<Paste>>")
-            return "break"
+        try: self.focus_get().event_generate("<<Paste>>")
         except: pass
 
     def mac_cut(self, event=None):
-        try: 
-            self.focus_get().event_generate("<<Cut>>")
-            return "break"
+        try: self.focus_get().event_generate("<<Cut>>")
         except: pass
 
     def mac_select_all(self, event=None):
@@ -183,9 +198,9 @@ class RenameApp(TkDnD):
 
     def create_context_menu(self):
         self.context_menu = tk.Menu(self, tearoff=0, font=("Arial", 11))
-        self.context_menu.add_command(label="カット", command=self.menu_cut)
-        self.context_menu.add_command(label="コピー", command=self.menu_copy)
-        self.context_menu.add_command(label="ペースト", command=self.menu_paste)
+        self.context_menu.add_command(label="カット (Cut)", command=self.menu_cut)
+        self.context_menu.add_command(label="コピー (Copy)", command=self.menu_copy)
+        self.context_menu.add_command(label="ペースト (Paste)", command=self.menu_paste)
         self.context_menu.add_separator()
         self.context_menu.add_command(label="すべて選択", command=self.menu_select_all)
 
@@ -193,11 +208,14 @@ class RenameApp(TkDnD):
         for entry in entries:
             entry.bind("<Button-3>", self.show_context_menu)
             entry.bind("<Button-2>", self.show_context_menu)
+            entry.bind("<Control-Button-1>", self.show_context_menu)
 
     def show_context_menu(self, event):
         event.widget.focus()
-        try: self.context_menu.tk_popup(event.x_root, event.y_root)
-        finally: self.context_menu.grab_release()
+        try:
+            self.context_menu.tk_popup(event.x_root, event.y_root)
+        finally:
+            self.context_menu.grab_release()
 
     def menu_cut(self):
         try: self.focus_get().event_generate("<<Cut>>")
@@ -218,30 +236,47 @@ class RenameApp(TkDnD):
             widget.icursor('end')
         except: pass
 
+    # --- 閉じる時の保存処理 ---
     def on_closing(self):
         self.save_order_config()
         self.destroy()
 
+    # --- 並び順設定のみの保存・読み込み ---
     def save_order_config(self):
-        config_data = {"folder_order": [c.get() for c in self.folder_combos], "file_order": [c.get() for c in self.file_combos]}
+        config_data = {
+            "folder_order": [combo.get() for combo in self.folder_combos],
+            "file_order": [combo.get() for combo in self.file_combos]
+        }
         try:
-            with open(CONFIG_FILE, "w", encoding="utf-8") as f: json.dump(config_data, f, ensure_ascii=False, indent=4)
-        except: pass
+            with open(CONFIG_FILE, "w", encoding="utf-8") as f:
+                json.dump(config_data, f, ensure_ascii=False, indent=4)
+        except Exception as e:
+            print(f"並び順の保存に失敗しました: {e}")
 
     def load_order_config(self):
-        if not os.path.exists(CONFIG_FILE): return
+        if not os.path.exists(CONFIG_FILE):
+            return
         try:
             with open(CONFIG_FILE, "r", encoding="utf-8") as f:
-                data = json.load(f)
-                for combo, val in zip(self.folder_combos, data.get("folder_order", [])): combo.set(val)
-                for combo, val in zip(self.file_combos, data.get("file_order", [])): combo.set(val)
-        except: pass
+                config_data = json.load(f)
+
+            if "folder_order" in config_data:
+                for combo, val in zip(self.folder_combos, config_data["folder_order"]):
+                    combo.set(val)
+
+            if "file_order" in config_data:
+                for combo, val in zip(self.file_combos, config_data["file_order"]):
+                    combo.set(val)
+        except Exception as e:
+            print(f"並び順の読み込みに失敗しました: {e}")
 
     def format_disc_number(self):
-        val = self.entry_disc.get().strip()
-        return val if not val or "Disc" in val.lower() else f"Disc{val}"
+        raw_val = self.entry_disc.get().strip()
+        if not raw_val or "Disc" in raw_val.lower():
+            return raw_val
+        return f"Disc{raw_val}"
 
-    # --- ロジック ---
+    # --- リネーム文字の生成ロジック ---
     def generate_new_folder_name(self, folder_path):
         mapping = {
             "管理番号": self.entry_kanri.get().strip(),
@@ -251,20 +286,34 @@ class RenameApp(TkDnD):
             "CD番号": self.entry_cd.get().strip(),
             "Disc番号": self.format_disc_number()
         }
-        parts = [mapping[c.get()] for c in self.folder_combos if c.get() in mapping and mapping[c.get()]]
-        return "_".join(parts) if parts else os.path.basename(folder_path)
+
+        parts = []
+        for combo in self.folder_combos:
+            val = combo.get()
+            if val in mapping and mapping[val]:
+                parts.append(mapping[val])
+
+        if not parts:
+            return os.path.basename(folder_path)
+
+        return "_".join(parts)
 
     def generate_new_file_name(self, path, index):
         original_name = os.path.basename(path)
         name_only, ext = os.path.splitext(original_name)
 
-        # iTunes系番号(1-01等)を削除
-        clean_title = re.sub(r'^(\d+[-_]\d+|[tT]r?\d+)[\s_\-\.]*', '', name_only)
-        if not clean_title: clean_title = name_only
+        # 先頭の「01 曲名」や「1-01 曲名」など、区切り文字（スペース・ハイフン等）が続く番号だけを削除
+        # 番号のあとにスペースや区切りがない「01曲名」などはそのまま残す
+        clean_title = re.sub(r'^\s*(?:\d+\s*[-−–—_.]\s*)?\d+[\s\u3000_\-−–—.]+', '', name_only)
+        if not clean_title:
+            clean_title = name_only
 
-        try: start_track = int(self.entry_track.get())
-        except: start_track = 1
-        track_str = f"Track{start_track + index}"
+        try:
+            start_track = int(self.entry_track.get())
+        except ValueError:
+            start_track = 1
+
+        track_str = f"Tr{start_track + index}"
 
         mapping = {
             "管理番号": self.entry_kanri.get().strip(),
@@ -275,79 +324,166 @@ class RenameApp(TkDnD):
             "Track番号": track_str,
             "曲名": clean_title
         }
-        parts = [mapping[c.get()] for c in self.file_combos if c.get() in mapping and mapping[c.get()]]
-        return "_".join(parts) + ext if parts else original_name
 
+        parts = []
+        for combo in self.file_combos:
+            val = combo.get()
+            if val in mapping and mapping[val]:
+                parts.append(mapping[val])
+
+        if not parts:
+            return original_name
+
+        return "_".join(parts) + ext
+
+    # --- ドラッグ＆ドロップ処理 ---
     def drop_files(self, event):
         items = self.tk.splitlist(event.data)
+        self.dropped_folders = []
         self.file_paths = []
+
         for item in items:
             if os.path.isdir(item):
                 self.dropped_folders.append(item)
                 for root, _, files in os.walk(item):
                     for f in sorted(files):
-                        if not f.startswith('.'): self.file_paths.append(os.path.join(root, f))
+                        if not f.startswith('.'):
+                            self.file_paths.append(os.path.join(root, f))
             elif os.path.isfile(item):
-                if not os.path.basename(item).startswith('.'): self.file_paths.append(item)
+                if not os.path.basename(item).startswith('.'):
+                    self.file_paths.append(item)
+
         self.file_paths.sort()
         self.update_preview()
 
     def update_preview(self):
         self.textbox_preview.delete("0.0", "end")
-        if not self.file_paths and not self.dropped_folders:
+
+        if not self.dropped_folders and not self.file_paths:
             self.textbox_preview.insert("0.0", "ファイルやフォルダがありません。\n")
             return
-        
-        preview = ""
+
+        preview_text = ""
+
+        # 1. フォルダ変更プレビュー
         if self.dropped_folders and self.switch_folder_enable.get() == 1:
-            preview += f"【 📁 フォルダのリネーム ({len(self.dropped_folders)}件) 】\n"
-            for f in self.dropped_folders:
-                old_name = os.path.basename(f)
-                new_name = self.generate_new_folder_name(f)
-                preview += f"📁 {old_name}\n   ↓\n✨ {new_name}\n\n"
-            preview += "--------------------------------------------------\n\n"
-        
+            preview_text += f"【 📁 フォルダのリネーム ({len(self.dropped_folders)}件) 】\n"
+            for folder_path in self.dropped_folders:
+                old_folder = os.path.basename(folder_path)
+                new_folder = self.generate_new_folder_name(folder_path)
+                preview_text += f"📁 {old_folder}\n   ↓\n✨ {new_folder}\n\n"
+            preview_text += "--------------------------------------------------\n\n"
+
+        # 2. ファイル変更プレビュー
         if self.file_paths:
-            preview += f"【 🎵 ファイルのリネーム ({len(self.file_paths)}件) 】\n\n"
-            for i, p in enumerate(self.file_paths):
-                old_name = os.path.basename(p)
-                new_name = self.generate_new_file_name(p, i)
-                preview += f"🎵 {old_name}\n   ↓\n✨ {new_name}\n\n"
-                
-        self.textbox_preview.insert("0.0", preview)
+            preview_text += f"【 🎵 ファイルのリネーム ({len(self.file_paths)}件) 】\n\n"
+            for index, path in enumerate(self.file_paths):
+                original_name = os.path.basename(path)
+                new_name = self.generate_new_file_name(path, index)
+                preview_text += f"🎵 {original_name}\n   ↓\n✨ {new_name}\n\n"
+
+        self.textbox_preview.insert("0.0", preview_text)
 
     def clear_all(self):
         self.file_paths = []
         self.dropped_folders = []
         self.textbox_preview.delete("0.0", "end")
-        self.textbox_preview.insert("0.0", "👇 ここにファイルやフォルダをドラッグ＆ドロップ！\n")
+        self.textbox_preview.insert("0.0", "👇 ここにファイルやフォルダをドラッグ＆ドロップしてください！\n（クリアされました）\n")
 
+    # --- リネーム実行処理 ---
     def execute_rename(self):
-        if not self.file_paths and not self.dropped_folders: return
-        if not messagebox.askyesno("確認", "リネームを実行しますか？"): return
-        
-        self.last_rename_history = []
-        # ファイルリネーム
-        for i, path in enumerate(self.file_paths):
-            new_path = os.path.join(os.path.dirname(path), self.generate_new_file_name(path, i))
-            os.rename(path, new_path)
-            self.last_rename_history.append((path, new_path))
-        
-        # フォルダリネーム
-        if self.switch_folder_enable.get() == 1:
-            for f in self.dropped_folders:
-                new_f = os.path.join(os.path.dirname(f), self.generate_new_folder_name(f))
-                os.rename(f, new_f)
-                self.last_rename_history.append((f, new_f))
-        
-        messagebox.showinfo("完了", "処理が完了しました！")
-        self.clear_all()
+        if not self.file_paths and not self.dropped_folders:
+            messagebox.showwarning("警告", "対象のファイルやフォルダがありません。")
+            return
 
-    def undo_rename(self):
-        if not self.last_rename_history: return
-        for old, new in reversed(self.last_rename_history): os.rename(new, old)
-        messagebox.showinfo("完了", "元に戻しました！")
+        confirm = messagebox.askyesno("確認", "ファイル・フォルダのリネームを実行します。\nよろしいですか？")
+        if not confirm:
+            return
+
         self.last_rename_history = []
+        success_count = 0
+        error_count = 0
+
+        # Step 1: ファイルのリネーム
+        new_file_paths = []
+        for index, path in enumerate(self.file_paths):
+            folder_path = os.path.dirname(path)
+            new_name = self.generate_new_file_name(path, index)
+            new_path = os.path.join(folder_path, new_name)
+
+            try:
+                os.rename(path, new_path)
+                self.last_rename_history.append((path, new_path))
+                new_file_paths.append(new_path)
+                success_count += 1
+            except Exception as e:
+                print(f"ファイルエラー ({path}): {e}")
+                new_file_paths.append(path)
+                error_count += 1
+
+        self.file_paths = new_file_paths
+
+        # Step 2: フォルダのリネーム
+        if self.switch_folder_enable.get() == 1 and self.dropped_folders:
+            new_dropped_folders = []
+            for folder_path in self.dropped_folders:
+                parent_dir = os.path.dirname(folder_path)
+                new_folder_name = self.generate_new_folder_name(folder_path)
+                new_folder_path = os.path.join(parent_dir, new_folder_name)
+
+                if folder_path != new_folder_path:
+                    try:
+                        os.rename(folder_path, new_folder_path)
+                        self.last_rename_history.append((folder_path, new_folder_path))
+
+                        self.file_paths = [
+                            p.replace(folder_path, new_folder_path, 1) for p in self.file_paths
+                        ]
+                        new_dropped_folders.append(new_folder_path)
+                        success_count += 1
+                    except Exception as e:
+                        print(f"フォルダエラー ({folder_path}): {e}")
+                        new_dropped_folders.append(folder_path)
+                        error_count += 1
+                else:
+                    new_dropped_folders.append(folder_path)
+
+            self.dropped_folders = new_dropped_folders
+
+        self.update_preview()
+
+        if error_count == 0:
+            messagebox.showinfo("完了", f"🎉 {success_count}件の処理が正常に完了しました！")
+        else:
+            messagebox.showwarning("一部完了", f"{success_count}件成功、{error_count}件でエラーが発生しました。")
+
+    # --- 元に戻す (Undo) 処理 ---
+    def undo_rename(self):
+        if not self.last_rename_history:
+            messagebox.showinfo("情報", "元に戻せるリネーム履歴がありません。")
+            return
+
+        confirm = messagebox.askyesno("確認", f"直前の {len(self.last_rename_history)} 件のリネームを取り消し、元の名称に戻しますか？")
+        if not confirm:
+            return
+
+        restored_count = 0
+        error_count = 0
+
+        for old_path, new_path in reversed(self.last_rename_history):
+            try:
+                if os.path.exists(new_path):
+                    os.rename(new_path, old_path)
+                    restored_count += 1
+                else:
+                    error_count += 1
+            except Exception as e:
+                print(f"Undoエラー ({new_path}): {e}")
+                error_count += 1
+
+        self.last_rename_history = []
+        self.clear_all()
+        messagebox.showinfo("復元完了", f"↩️ {restored_count} 件のファイル/フォルダを元の名称に戻しました！")
 
 if __name__ == "__main__":
     app = RenameApp()
